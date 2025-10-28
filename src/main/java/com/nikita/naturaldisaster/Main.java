@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 
 public class Main extends JavaPlugin {
 
@@ -244,9 +245,16 @@ public class Main extends JavaPlugin {
                 }
                 for (int i = 0; i < 11; i++) {
                     int x = minX + random.nextInt(maxX - minX + 1);
-                    int y = minY + random.nextInt(maxY - minY + 1);
                     int z = minZ + random.nextInt(maxZ - minZ + 1);
+                    int y = world.getHighestBlockYAt(x, z);
                     Location loc = new Location(world, x, y, z);
+                    for (int p = 0; p < 40; p++) {
+                        double offsetX = (Math.random() - 0.5) * 6;
+                        double offsetZ = (Math.random() - 0.5) * 6;
+                        Location particleLoc = loc.clone().add(offsetX, 0, offsetZ);
+                        world.spawnParticle(Particle.BLOCK, particleLoc, 10, 0.3, 1.0, 0.3, Material.DIRT.createBlockData());
+                        world.spawnParticle(Particle.LARGE_SMOKE, particleLoc, 2, 0.2, 0.5, 0.2, 0.01);
+                    }
                     Material blockType = world.getBlockAt(loc).getType();
 
                     if (blockType.isSolid() && blockType != Material.BEDROCK) {
@@ -258,6 +266,30 @@ public class Main extends JavaPlugin {
                             world.getBlockAt(loc).setType(Material.AIR);
                         }
                     }
+                }
+                if (Math.random() < 0.3) { // шанс ~30%, чтобы не звучало постоянно
+                    Sound[] sounds = {
+                            Sound.ENTITY_GENERIC_EXPLODE,
+                            Sound.BLOCK_STONE_BREAK,
+                            Sound.ENTITY_ZOMBIE_ATTACK_WOODEN_DOOR,
+                            Sound.BLOCK_GRAVEL_BREAK,
+                            Sound.AMBIENT_CAVE
+                    };
+
+                    Sound randomSound = sounds[(int) (Math.random() * sounds.length)];
+
+                    float volume = 1.2f + (float) (Math.random() * 0.8); // от 1.2 до 2.0
+                    float pitch = 0.6f + (float) (Math.random() * 0.6);  // от 0.6 до 1.2
+
+                    int centerX = (minX + maxX) / 2;
+                    int centerZ = (minZ + maxZ) / 2;
+
+// Находим высоту поверхности (например, самая верхняя твердая точка)
+                    int centerY = world.getHighestBlockYAt(centerX, centerZ);
+                    Location epicenter = new Location(world, centerX + 0.5, centerY, centerZ + 0.5);
+
+// Проигрываем звук землетрясения один раз для всего события
+                    world.playSound(epicenter, randomSound, volume, pitch);
                 }
 
                 // Каждые 2 тиков — разрушение одного случайного блока
