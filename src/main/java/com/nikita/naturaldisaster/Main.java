@@ -6,17 +6,20 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.EntityType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
-import org.bukkit.entity.*;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 
 public class Main extends JavaPlugin {
+
+    private final Map<String, BukkitRunnable> activeDisasters = new HashMap<>();
 
     @Override
     public void onEnable() {
@@ -33,6 +36,49 @@ public class Main extends JavaPlugin {
 
         if (command.getName().equalsIgnoreCase("disaster")) {
 
+            if (args.length < 1) {
+                sender.sendMessage("Использование: /disaster <тип> ... или /disaster stop <тип>|all");
+                return true;
+            }
+
+            // Остановка катастроф
+            if (args[0].equalsIgnoreCase("stop")) {
+                if (args.length < 2) {
+                    sender.sendMessage("Использование: /disaster stop <тип>|all");
+                    return true;
+                }
+
+                String type = args[1].toLowerCase();
+
+                if (type.equals("all")) {
+                    for (Map.Entry<String, BukkitRunnable> entry : activeDisasters.entrySet()) {
+                        entry.getValue().cancel();
+                        if (entry.getKey().equals("acidrain")) {
+                            World world = (sender instanceof Player) ? ((Player) sender).getWorld() : Bukkit.getWorlds().get(0);
+                            world.setStorm(false);
+                        }
+                    }
+                    activeDisasters.clear();
+                    sender.sendMessage("✅ Все катастрофы остановлены!");
+                    return true;
+                }
+
+                BukkitRunnable disaster = activeDisasters.get(type);
+                if (disaster != null) {
+                    disaster.cancel();
+                    activeDisasters.remove(type);
+                    if (type.equals("acidrain")) {
+                        World world = (sender instanceof Player) ? ((Player) sender).getWorld() : Bukkit.getWorlds().get(0);
+                        world.setStorm(false);
+                    }
+                    sender.sendMessage("✅ Катастрофа '" + type + "' остановлена!");
+                } else {
+                    sender.sendMessage("❌ Катастрофа '" + type + "' не активна.");
+                }
+                return true;
+            }
+
+            // Запуск катастроф
             if (args.length < 8) {
                 sender.sendMessage("Использование: /disaster <тип> x1 y1 z1 x2 y2 z2 duration");
                 return true;
@@ -49,12 +95,7 @@ public class Main extends JavaPlugin {
                 int z2 = Integer.parseInt(args[6]);
                 int duration = Integer.parseInt(args[7]);
 
-                World world;
-                if (sender instanceof Player) {
-                    world = ((Player) sender).getWorld();
-                } else {
-                    world = Bukkit.getWorlds().get(0);
-                }
+                World world = (sender instanceof Player) ? ((Player) sender).getWorld() : Bukkit.getWorlds().get(0);
 
                 int minX = Math.min(x1, x2);
                 int maxX = Math.max(x1, x2);
@@ -63,16 +104,12 @@ public class Main extends JavaPlugin {
                 int minZ = Math.min(z1, z2);
                 int maxZ = Math.max(z1, z2);
 
-                if (type.equals("thunder")) {
-                    startThunder(world, sender, minX, maxX, minY, maxY, minZ, maxZ, duration);
-                } else if (type.equals("acidrain")) {
-                    startAcidRain(world, sender, minX, maxX, minY, maxY, minZ, maxZ, duration);
-                } else if (type.equals("monsterstorm")) {
-                    startMonsterStorm(world, sender, minX, maxX, minY, maxY, minZ, maxZ, duration);
-                } else if (type.equals("earthquake")){
-                    startEarthQacke(world, sender, minX, maxX, minY, maxY, minZ, maxZ, duration);
-                } else {
-                    sender.sendMessage("Неизвестный тип катастрофы!");
+                switch (type) {
+                    case "thunder" -> startThunder(world, sender, minX, maxX, minY, maxY, minZ, maxZ, duration);
+                    case "acidrain" -> startAcidRain(world, sender, minX, maxX, minY, maxY, minZ, maxZ, duration);
+                    case "monsterstorm" -> startMonsterStorm(world, sender, minX, maxX, minY, maxY, minZ, maxZ, duration);
+                    case "earthquake" -> startEarthquake(world, sender, minX, maxX, minY, maxY, minZ, maxZ, duration);
+                    default -> sender.sendMessage("Неизвестный тип катастрофы!");
                 }
 
             } catch (NumberFormatException e) {
@@ -90,13 +127,14 @@ public class Main extends JavaPlugin {
 
         Random random = new Random();
 
-        new BukkitRunnable() {
+        BukkitRunnable runnable = new BukkitRunnable() {
             int elapsed = 0;
 
             @Override
             public void run() {
                 if (elapsed >= duration) {
                     cancel();
+                    activeDisasters.remove("thunder");
                     sender.sendMessage("⚡ Катастрофа 'Гроза' завершена!");
                     return;
                 }
@@ -106,14 +144,14 @@ public class Main extends JavaPlugin {
                 int y = world.getHighestBlockYAt(x, z);
 
                 Location loc = new Location(world, x, y, z);
-
                 world.strikeLightning(loc);
                 world.createExplosion(loc, 5.0F, true, true);
 
                 elapsed += 2;
             }
-        }.runTaskTimer(this, 0, 10);
-
+        };
+        runnable.runTaskTimer(this, 0, 10);
+        activeDisasters.put("thunder", runnable);
         sender.sendMessage("⚡ Гроза началась!");
     }
 
@@ -121,12 +159,10 @@ public class Main extends JavaPlugin {
                                int minX, int maxX, int minY, int maxY, int minZ, int maxZ, int duration) {
 
         Random random = new Random();
-
-        // Включаем визуальный дождь
         world.setStorm(true);
         world.setThundering(false);
 
-        new BukkitRunnable() {
+        BukkitRunnable runnable = new BukkitRunnable() {
             int elapsed = 0;
 
             @Override
@@ -134,11 +170,11 @@ public class Main extends JavaPlugin {
                 if (elapsed >= duration * 20) {
                     world.setStorm(false);
                     cancel();
+                    activeDisasters.remove("acidrain");
                     sender.sendMessage("☁ Кислотный дождь завершился!");
                     return;
                 }
 
-                // Разрушаем случайный верхний блок
                 int x = minX + random.nextInt(maxX - minX + 1);
                 int z = minZ + random.nextInt(maxZ - minZ + 1);
                 int y = world.getHighestBlockYAt(x, z);
@@ -151,8 +187,8 @@ public class Main extends JavaPlugin {
                     world.spawnParticle(Particle.DRIPPING_LAVA, loc, 10, 0.3, 0.3, 0.3, 0.01);
                     world.playSound(loc, Sound.BLOCK_LAVA_EXTINGUISH, 0.5f, 1.5f);
                 }
-                y = world.getHighestBlockYAt(x, z);
 
+                y = world.getHighestBlockYAt(x, z);
                 loc = new Location(world, x, y, z);
                 target = world.getBlockAt(loc).getType();
 
@@ -162,52 +198,52 @@ public class Main extends JavaPlugin {
                     world.playSound(loc, Sound.BLOCK_LAVA_EXTINGUISH, 0.5f, 1.5f);
                 }
 
-                // Каждые 2 секунды — наносим урон игрокам под открытым небом
                 if (elapsed % 40 == 0) {
                     for (Player p : world.getPlayers()) {
                         Location ploc = p.getLocation();
-                        if (isInRegion(ploc, minX, maxX, minY, maxY, minZ, maxZ)) {
-                            if (isUnderOpenSky(p)) {
-                                p.damage(1.0); // 0.5 сердечка
-                                p.spawnParticle(Particle.SMOKE, ploc.add(0, 1, 0), 10, 0.3, 0.3, 0.3, 0.01);
-                            }
+                        if (isInRegion(ploc, minX, maxX, minY, maxY, minZ, maxZ) && isUnderOpenSky(p)) {
+                            p.damage(1.0);
+                            p.spawnParticle(Particle.SMOKE, ploc.add(0, 1, 0), 10, 0.3, 0.3, 0.3, 0.01);
                         }
                     }
                 }
 
-                elapsed += 1;
+                elapsed++;
             }
-        }.runTaskTimer(this, 0, 1); // каждую секунду
-
+        };
+        runnable.runTaskTimer(this, 0, 1);
+        activeDisasters.put("acidrain", runnable);
         sender.sendMessage("☣ Кислотный дождь начался!");
     }
 
-    private void startEarthQacke(World world, CommandSender sender, int minX, int maxX, int minY, int maxY, int minZ, int maxZ, int duration) {
+    private void startEarthquake(World world, CommandSender sender, int minX, int maxX, int minY, int maxY, int minZ, int maxZ, int duration) {
         Random random = new Random();
-        new BukkitRunnable(){
+        BukkitRunnable runnable = new BukkitRunnable() {
             int tickCounter = 0;
 
             @Override
             public void run() {
-                if (tickCounter >= duration * 20) { // duration в секундах
+                if (tickCounter >= duration * 20) {
                     cancel();
+                    activeDisasters.remove("earthquake");
                     sender.sendMessage("☠ Катастрофа 'Землетрясение' завершена!");
                     return;
                 }
-                if (tickCounter % 20 == 0){
+                if (tickCounter % 20 == 0) {
                     for (Player p : world.getPlayers()) {
                         Vector shake = new Vector(
-                                (Math.random() - 0.5) * 1, // боковое движение
-                                (Math.random() - 0.3) * 1, // вверх/вниз
+                                (Math.random() - 0.5) * 1,
+                                (Math.random() - 0.3) * 1,
                                 (Math.random() - 0.5) * 1
                         );
                         p.setVelocity(p.getVelocity().add(shake));
-
                     }
                 }
                 tickCounter++;
             }
-        }.runTaskTimer(this, 0, 1); // каждый тик (20 тиков = 1 секунда)
+        };
+        runnable.runTaskTimer(this, 0, 1);
+        activeDisasters.put("earthquake", runnable);
         sender.sendMessage("☠ Катастрофа 'Землетрясение' началась!");
     }
 
@@ -215,31 +251,27 @@ public class Main extends JavaPlugin {
                                    int minX, int maxX, int minY, int maxY, int minZ, int maxZ, int duration) {
 
         Random random = new Random();
-
-        new BukkitRunnable() {
+        BukkitRunnable runnable = new BukkitRunnable() {
             int tickCounter = 0;
 
             @Override
             public void run() {
-                if (tickCounter >= duration * 20) { // duration в секундах
+                if (tickCounter >= duration * 20) {
                     cancel();
+                    activeDisasters.remove("monsterstorm");
                     sender.sendMessage("☠ Катастрофа 'Шторм монстров' завершена!");
                     return;
                 }
 
-                // Каждый тик спавним частицы вихря и звуки
                 for (int i = 0; i < 5; i++) {
                     int x = minX + random.nextInt(maxX - minX + 1);
                     int z = minZ + random.nextInt(maxZ - minZ + 1);
                     int y = minY + random.nextInt(maxY - minY + 1);
 
                     Location loc = new Location(world, x, y, z);
-
-                    // Вихрь: частицы и звук
                     world.spawnParticle(Particle.CLOUD, loc, 10, 0.5, 1, 0.5, 0.05);
                     world.playSound(loc, Sound.ENTITY_ENDER_DRAGON_FLAP, 0.3f, 1.0f);
 
-                    // 10% шанс заспавнить монстра на этой позиции
                     if (random.nextDouble() < 0.01) {
                         int mobType = random.nextInt(4);
                         switch (mobType) {
@@ -253,14 +285,11 @@ public class Main extends JavaPlugin {
 
                 tickCounter++;
             }
-        }.runTaskTimer(this, 0, 1); // каждый тик (20 тиков = 1 секунда)
-
+        };
+        runnable.runTaskTimer(this, 0, 1);
+        activeDisasters.put("monsterstorm", runnable);
         sender.sendMessage("☠ Катастрофа 'Шторм монстров' началась!");
     }
-
-
-
-
 
     private boolean isInRegion(Location loc, int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
         return loc.getBlockX() >= minX && loc.getBlockX() <= maxX &&
@@ -273,9 +302,9 @@ public class Main extends JavaPlugin {
         World world = p.getWorld();
         for (int y = loc.getBlockY() + 1; y < world.getMaxHeight(); y++) {
             if (!world.getBlockAt(loc.getBlockX(), y, loc.getBlockZ()).isEmpty()) {
-                return false; // над головой есть блок
+                return false;
             }
         }
-        return true; // небо открыто
+        return true;
     }
 }
