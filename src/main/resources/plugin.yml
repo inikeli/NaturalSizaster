@@ -1,0 +1,20 @@
+name: NaturaleDisasterPlugin
+main: com.nikita.naturaldisaster.Main
+version: 1.0
+api-version: 1.21
+author: nikita
+description: Плагин с катастрофами — метеориты, штормы и другие бедствия
+
+commands:
+  disaster:
+    description: Запустить природную катастрофу (например, молнии)
+    usage: /disaster <тип> <x1> <y1> <z1> <x2> <y2> <z2> <duration>
+    permission: naturaldisaster.use
+    permission-message: §cУ вас нет прав для использования этой команды!
+  serverstatus:
+    description: Проверить, что сервер запущен
+    usage: /serverstatus
+permissions:
+  naturaldisaster.use:
+    description: Позволяет вызывать катастрофы
+    default: op
