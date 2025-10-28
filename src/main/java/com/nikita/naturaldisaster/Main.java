@@ -16,6 +16,7 @@ import org.bukkit.util.Vector;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
+import org.bukkit.GameMode;
 
 public class Main extends JavaPlugin {
 
@@ -231,12 +232,44 @@ public class Main extends JavaPlugin {
                 }
                 if (tickCounter % 20 == 0) {
                     for (Player p : world.getPlayers()) {
-                        Vector shake = new Vector(
-                                (Math.random() - 0.5) * 1,
-                                (Math.random() - 0.3) * 1,
-                                (Math.random() - 0.5) * 1
-                        );
-                        p.setVelocity(p.getVelocity().add(shake));
+                        if (p.getGameMode() == GameMode.SURVIVAL) { // только выживание
+                            Vector shake = new Vector(
+                                    (Math.random() - 0.5) * 1,
+                                    (Math.random() - 0.3) * 2,
+                                    (Math.random() - 0.5) * 1
+                            );
+                            p.setVelocity(p.getVelocity().add(shake));
+                        }
+                    }
+                }
+                for (int i = 0; i < 11; i++) {
+                    int x = minX + random.nextInt(maxX - minX + 1);
+                    int y = minY + random.nextInt(maxY - minY + 1);
+                    int z = minZ + random.nextInt(maxZ - minZ + 1);
+                    Location loc = new Location(world, x, y, z);
+                    Material blockType = world.getBlockAt(loc).getType();
+
+                    if (blockType.isSolid() && blockType != Material.BEDROCK) {
+                        int deltaY = random.nextBoolean() ? 1 : -1;
+                        Location target = loc.clone().add(0, deltaY, 0);
+                        if (target.getY() > 0 && target.getY() < world.getMaxHeight() &&
+                                world.getBlockAt(target).getType() == Material.AIR) {
+                            world.getBlockAt(target).setType(blockType);
+                            world.getBlockAt(loc).setType(Material.AIR);
+                        }
+                    }
+                }
+
+                // Каждые 2 тиков — разрушение одного случайного блока
+                if (tickCounter % 2 == 0) {
+                    int rx = minX + random.nextInt(maxX - minX + 1);
+                    int ry = minY + random.nextInt(maxY - minY + 1);
+                    int rz = minZ + random.nextInt(maxZ - minZ + 1);
+                    Location rLoc = new Location(world, rx, ry, rz);
+                    Material rBlock = world.getBlockAt(rLoc).getType();
+                    if (rBlock.isSolid() && rBlock != Material.BEDROCK) {
+                        world.getBlockAt(rLoc).setType(Material.AIR);
+                        world.spawnParticle(Particle.CLOUD, rLoc.add(0.5, 0.5, 0.5), 5, 0.3, 0.3, 0.3, 0.01);
                     }
                 }
                 tickCounter++;
