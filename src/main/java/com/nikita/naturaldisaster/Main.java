@@ -240,6 +240,13 @@ public class Main extends JavaPlugin {
                                     (Math.random() - 0.5) * 1
                             );
                             p.setVelocity(p.getVelocity().add(shake));
+                            Location headLoc = p.getLocation().clone().add(0, 1.8, 0); // примерное положение головы
+                            Material headBlock = headLoc.getBlock().getType();
+
+                            if (shake.getY() > 0.3 && headBlock.isSolid()) {
+                                p.damage(2.0); // наносим 1 сердце урона
+                                p.spawnParticle(Particle.SWEEP_ATTACK, p.getLocation().add(0, 1, 0), 5);
+                                p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6f, 0.7f);
                         }
                     }
                 }
