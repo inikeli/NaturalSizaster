@@ -247,6 +247,7 @@ public class Main extends JavaPlugin {
                                 p.damage(2.0); // наносим 1 сердце урона
                                 p.spawnParticle(Particle.SWEEP_ATTACK, p.getLocation().add(0, 1, 0), 5);
                                 p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6f, 0.7f);
+                            }
                         }
                     }
                 }
